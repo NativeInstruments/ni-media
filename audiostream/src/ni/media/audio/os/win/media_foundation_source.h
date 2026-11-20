@@ -90,7 +90,8 @@ private:
     offset_type m_nominalPos  = 0;
     offset_type m_adjustedPos = 0;
 
-    offset_type m_fadeInBlocks = 0;
+    offset_type m_fadeInBlocks       = 0;
+    offset_type m_largestBlockFrames = s_defaultBlockSize;
 
     bool seekInternal( offset_type );
 
@@ -103,7 +104,7 @@ private:
 
     auto consumeBlock() -> std::unique_ptr<MfBlock>;
     bool updateBuffer( std::unique_ptr<MfBlock> );
-    bool discardFadeinBlock();
+    bool discardFadeinBlock( offset_type );
 
     SyncronousByteStream<Source>* m_byteStream;
 };
@@ -564,7 +565,7 @@ bool media_foundation_source<Source>::seekInternal( offset_type adjustedPos )
     // doing a seek we jump one block back of the target, then discard it in the following fetch. Targets too close to
     // the start are reached by decoding from the beginning of the stream, which includes any encoder priming.
     constexpr offset_type fadeInBlocks = 2;
-    constexpr offset_type fadeInFrames = fadeInBlocks * s_defaultBlockSize;
+    const offset_type     fadeInFrames = fadeInBlocks * m_largestBlockFrames;
 
     const bool removeFadein = adjustedPos >= fadeInFrames;
 
@@ -645,8 +646,8 @@ auto media_foundation_source<Source>::searchAndRetrieveBlock( offset_type target
 {
     // We start by discarding the first data block if it contains a fade-in.
 
-    if ( !discardFadeinBlock() )
-        return nullptr;
+    if ( !discardFadeinBlock( target ) )
+        return searchBackwardAndRetrieveBlock( target, 2 * s_defaultBlockSize );
 
     // We then fetch the next block and check its timestamp to determine where we are in the audio stream, then move to
     // the target position.
@@ -695,8 +696,9 @@ auto media_foundation_source<Source>::searchBackwardAndRetrieveBlock( offset_typ
     auto correctedTarget = target >= backstep ? target - backstep : 0;
     if ( seekInternal( correctedTarget ) )
     {
-        if ( !discardFadeinBlock() )
-            return nullptr;
+        if ( !discardFadeinBlock( target ) )
+            return correctedTarget > 0 ? searchBackwardAndRetrieveBlock( target, 2 * backstep + 2 * s_defaultBlockSize )
+                                       : nullptr;
 
         auto block = consumeBlock();
         if ( !block )
@@ -712,9 +714,8 @@ auto media_foundation_source<Source>::searchBackwardAndRetrieveBlock( offset_typ
             return searchForwardAndRetrieveBlock( target );
         else
         {
-            return correctedTarget > 0
-                       ? searchBackwardAndRetrieveBlock( target, backstep + 2 * s_defaultBlockSize )
-                       : nullptr;
+            return correctedTarget > 0 ? searchBackwardAndRetrieveBlock( target, 2 * backstep + 2 * s_defaultBlockSize )
+                                       : nullptr;
         }
     }
 
@@ -751,6 +752,7 @@ auto media_foundation_source<Source>::consumeBlock() -> std::unique_ptr<MfBlock>
     offset_type beg =
         m_buffer ? m_buffer->frameRange().upper() : time100nsToFrames<Source>( timestamp, m_info.sample_rate() );
     offset_type end = beg + time100nsToFrames<Source>( duration, m_info.sample_rate() );
+    m_largestBlockFrames = std::max( m_largestBlockFrames, end - beg );
 
     std::unique_ptr<MfBlock> block( new MfBlock{{beg, end}, std::move( mfSample )} );
     return block;
@@ -772,18 +774,26 @@ bool media_foundation_source<Source>::updateBuffer( std::unique_ptr<MfBlock> blo
 //----------------------------------------------------------------------------------------------------------------------
 
 template <class Source>
-bool media_foundation_source<Source>::discardFadeinBlock()
+bool media_foundation_source<Source>::discardFadeinBlock( offset_type target )
 {
     // If this is the first fetch after a seek we need to discard the first frame, as WMF applies a fade-in
-    // effect to the first few samples that produces crackling when played back by Traktor.
+    // effect to the first few samples that produces crackling when played back by Traktor. Returns false if a discarded
+    // block reaches the target, as with codecs that decode large blocks (ALAC decodes 4096 frames at a time): the seek
+    // then has to start further back.
 
-    while ( m_fadeInBlocks > 0 )
+    for ( ; m_fadeInBlocks > 0; --m_fadeInBlocks )
     {
         auto frame = consumeBlock();
         if ( !frame )
+            break;
+
+        if ( frame->range.upper() > target )
+        {
+            m_fadeInBlocks = 0;
             return false;
-        --m_fadeInBlocks;
+        }
     }
 
+    m_fadeInBlocks = 0;
     return true;
 }
