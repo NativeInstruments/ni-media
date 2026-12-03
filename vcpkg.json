@@ -13,7 +13,6 @@
     "boost-format",
     "boost-icl",
     "boost-iostreams",
-    "boost-locale",
     "boost-math",
     "boost-program-options",
     "boost-system",
