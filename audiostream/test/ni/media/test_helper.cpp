@@ -23,13 +23,11 @@
 #include <ni/media/audio/iotools.h>
 #include <ni/media/test_helper.h>
 
-#include <boost/locale.hpp>
 #include <boost/predef/os.h>
 #include <boost/preprocessor/stringize.hpp>
 #include <boost/range/adaptor/filtered.hpp>
 #include <boost/range/adaptor/transformed.hpp>
 #include <boost/range/iterator_range.hpp>
-#include <boost/tokenizer.hpp>
 
 #include <codecvt>
 #include <cstdlib>
