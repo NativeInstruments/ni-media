@@ -130,7 +130,7 @@ jobs:
         sudo apt-get install -y lcov
         lcov --version
         echo $(which ${GCOV})
-        lcov --gcov-tool $(which ${GCOV}) -d . -c -o coverage.info
+        lcov --gcov-tool $(which ${GCOV}) -d . -c -o coverage.info --ignore-errors mismatch --exclude '*/test/*'
 
     - name: Upload code coverage results
       if: matrix.config.code_coverage == true
