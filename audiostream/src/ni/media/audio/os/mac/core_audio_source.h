@@ -335,14 +335,15 @@ void core_audio_source<Source>::setupInfo( audio::ifstream_info::container_type 
 
     auto info = buildOutStreamInfo( m_media, fileId, container );
 
-    AudioStreamBasicDescription description{.mFormatID         = kAudioFormatLinearPCM,
-                                            .mChannelsPerFrame = UInt32( info.num_channels() ),
-                                            .mSampleRate       = Float64( info.sample_rate() ),
-                                            .mFormatFlags      = formatToAudioFormatFlags( info.format() ),
-                                            .mFramesPerPacket  = 1,
-                                            .mBitsPerChannel   = UInt32( info.bits_per_sample() ),
-                                            .mBytesPerPacket   = UInt32( info.bytes_per_frame() ),
-                                            .mBytesPerFrame    = UInt32( info.bytes_per_frame() )};
+    auto description              = AudioStreamBasicDescription{};
+    description.mSampleRate       = Float64( info.sample_rate() );
+    description.mFormatID         = kAudioFormatLinearPCM;
+    description.mFormatFlags      = formatToAudioFormatFlags( info.format() );
+    description.mBytesPerPacket   = UInt32( info.bytes_per_frame() );
+    description.mFramesPerPacket  = 1;
+    description.mBytesPerFrame    = UInt32( info.bytes_per_frame() );
+    description.mChannelsPerFrame = UInt32( info.num_channels() );
+    description.mBitsPerChannel   = UInt32( info.bits_per_sample() );
 
     if ( ExtAudioFileSetProperty( m_media, kExtAudioFileProperty_ClientDataFormat, sizeof( description ), &description )
          != noErr )
@@ -388,10 +389,11 @@ std::streamsize core_audio_source<Source>::read( char* dst, std::streamsize size
 
     size = std::min( size, std::streamsize( end - m_pos ) );
 
-    AudioBufferList buffer{.mNumberBuffers = 1,
-                           .mBuffers[0]    = {.mNumberChannels = UInt32( m_info.num_channels() ),
-                                           .mDataByteSize   = UInt32( size ),
-                                           .mData           = static_cast<void*>( dst )}};
+    auto buffer                        = AudioBufferList{};
+    buffer.mNumberBuffers              = 1;
+    buffer.mBuffers[0].mNumberChannels = UInt32( m_info.num_channels() );
+    buffer.mBuffers[0].mDataByteSize   = UInt32( size );
+    buffer.mBuffers[0].mData           = dst;
 
     auto num_frames = UInt32( size / m_info.bytes_per_frame() );
     if ( noErr != ExtAudioFileRead( m_media, &num_frames, &buffer ) )
