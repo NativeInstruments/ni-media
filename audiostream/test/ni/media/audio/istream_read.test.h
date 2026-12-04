@@ -29,16 +29,15 @@
 
 #include <gtest/gtest.h>
 
-#include <boost/algorithm/cxx11/iota.hpp>
 #include <boost/range/algorithm/copy.hpp>
 #include <boost/range/algorithm/equal.hpp>
 #include <boost/range/algorithm/fill.hpp>
 #include <boost/range/iterator_range.hpp>
 
 #include <algorithm>
+#include <cstdint>
 #include <limits>
 #include <list>
-#include <type_traits>
 #include <vector>
 
 namespace
@@ -47,10 +46,11 @@ namespace
 template <class Container>
 auto generate_range()
 {
-    auto range = std::vector<char>( 256 );
-    boost::algorithm::iota( range, std::numeric_limits<char>::lowest() );
-
-    static_assert( std::is_signed<char>(), "char must be signed" );
+    auto range = std::vector<char>();
+    for ( auto value = int{ std::numeric_limits<std::int8_t>::lowest() };
+          value <= std::numeric_limits<std::int8_t>::max();
+          ++value )
+        range.push_back( static_cast<char>( value ) );
 
     auto format = pcm::make_format<pcm::signed_integer, pcm::_8bit>();
 
