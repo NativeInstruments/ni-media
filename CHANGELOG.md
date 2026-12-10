@@ -1,3 +1,8 @@
+# 2026-12-10 version v1.2.0:
+
+  * FIXED: Make MP4 decoding on Windows start and end where Core Audio does
+  * UPDATED: Move CI runners to newer systems
+
 # 2024-08-08 version v1.1.3:
 
   * UPDATED: Systems specification for GitHub CI
